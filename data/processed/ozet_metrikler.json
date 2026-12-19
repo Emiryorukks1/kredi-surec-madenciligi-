@@ -1,0 +1,51 @@
+{
+  "n_events": 164506,
+  "n_cases": 13087,
+  "n_activities": 23,
+  "period": "2011-09-30 – 2012-03-14",
+  "outcomes": {
+    "Reddedildi": 7635,
+    "İptal Edildi": 2807,
+    "Onaylandı": 2246,
+    "Tamamlanmadı/Diğer": 399
+  },
+  "approval_rate_pct": 17.2,
+  "median_duration_days": 0.81,
+  "mean_duration_days": 8.61,
+  "p90_duration_days": 30.46,
+  "sla_days": 14.0,
+  "sla_breach_pct": 25.5,
+  "n_variants": 4336,
+  "variants_for_80pct": 1719,
+  "top_variant_pct": 26.2,
+  "top_bottleneck": "Başvuru Tamamlama → Teklif Takip Araması",
+  "top_bottleneck_wait_days": 11034.5,
+  "rework": {
+    "rework_case_pct": 53.6,
+    "median_days_rework": 13.59,
+    "median_days_no_rework": 0.0,
+    "approval_rate_rework": 30.9,
+    "approval_rate_no_rework": 1.3,
+    "mannwhitney_p": 0.0
+  },
+  "clustering": {
+    "best_k": 6,
+    "best_algorithm": "K-Means (k=6)",
+    "best_silhouette": 0.511
+  },
+  "ml_approval": {
+    "prefix_len": 5,
+    "n_total": 13087,
+    "test_period": "2012-02-03 – 2012-02-29",
+    "positive_rate": 0.172,
+    "best_model": "Random Forest",
+    "best_test_roc_auc": 0.867,
+    "best_test_pr_auc": 0.427
+  },
+  "ml_sla": {
+    "best_model": "Logistic Regression",
+    "best_test_roc_auc": 0.835,
+    "best_test_pr_auc": 0.494
+  },
+  "runtime_sec": 103.2
+}

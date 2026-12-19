@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Jupyter & pytest
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Ham XES arşiv dosyası (büyük)
+data/raw/*.xes.gz
+data/raw/*.xes
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

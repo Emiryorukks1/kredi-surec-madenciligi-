@@ -1,0 +1,16 @@
+source,target,count,case_count,mean_hours,median_hours,p90_hours,total_wait_days,transition
+Başvuru Tamamlama,Teklif Takip Araması,3554,3550,74.51532840688114,0.25988791666666666,189.51048075,11034.47821491898,Başvuru Tamamlama → Teklif Takip Araması
+Teklif Takip Araması,İmzalı Teklif Döndü,2693,2693,86.30554946136073,71.21010361111111,166.1187781666667,9684.201862476852,Teklif Takip Araması → İmzalı Teklif Döndü
+Teklif Takip Araması,Başvuru Doğrulama,2114,2114,60.020431921843794,51.75313583333333,122.29390713888888,5286.799711782408,Teklif Takip Araması → Başvuru Doğrulama
+Başvuru Tamamlama,İmzalı Teklif Döndü,561,561,128.93618220885324,142.25164833333335,173.0308425,3013.883259131944,Başvuru Tamamlama → İmzalı Teklif Döndü
+Teklif Takip Araması,Teklif İptal Edildi,1133,1017,56.09999238820241,16.734530833333334,173.13583616666668,2648.3871406597223,Teklif Takip Araması → Teklif İptal Edildi
+Teklif Takip Araması,İptal Edildi,732,732,56.98641026070128,17.768328055555557,172.93224469444442,1738.0855129513886,Teklif Takip Araması → İptal Edildi
+Başvuru Tamamlama,İptal Edildi,989,989,31.760188438658577,0.10551111111111111,86.57495750000027,1308.7844319097223,Başvuru Tamamlama → İptal Edildi
+Teklif Takip Araması,Teklif Kabul Edildi,350,350,68.01100988571429,70.26755486111111,128.66345947222246,991.8272274999999,Teklif Takip Araması → Teklif Kabul Edildi
+Ön Kabul,Başvuru Tamamlama,2793,2793,8.522283528762381,3.5415083333333333,21.030093666666676,991.7807456597221,Ön Kabul → Başvuru Tamamlama
+Teklif Takip Araması,Teklif Seçildi,449,391,51.24586213127939,18.436878611111112,147.547046,958.7246707060185,Teklif Takip Araması → Teklif Seçildi
+Başvuru Tamamlama,Başvuru Kabul,2737,2737,7.0976051757804575,0.9720941666666667,18.510345888888892,809.4227235879629,Başvuru Tamamlama → Başvuru Kabul
+Başvuru Tamamlama,Teklif İptal Edildi,466,466,40.739452880305194,0.038865972222222225,171.8027148611111,791.0243767592592,Başvuru Tamamlama → Teklif İptal Edildi
+Teklif Takip Araması,Teklif Reddedildi,196,196,66.8240673143424,55.477525972222224,124.71747083333334,545.7298830671297,Teklif Takip Araması → Teklif Reddedildi
+Teklif Takip Araması,Reddedildi,199,199,64.12894280569515,66.97024527777778,121.14756761111111,531.7358174305556,Teklif Takip Araması → Reddedildi
+Teklif Takip Araması,Kredi Onaylandı,165,165,74.05982035185185,74.93470333333333,138.3568412777778,509.1612649189815,Teklif Takip Araması → Kredi Onaylandı
