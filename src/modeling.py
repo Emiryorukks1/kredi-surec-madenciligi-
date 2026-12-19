@@ -1,17 +1,9 @@
-"""Tahminsel Süreç İzleme (Predictive Process Monitoring).
+"""Tahminsel süreç izleme modülü.
 
-Problem (Veri Sızıntısız Erken Tahmin):
-Bir kredi başvurusunun yalnızca **ilk `k` olayına (varsayılan k=5)** bakarak
-— yani karar (A_APPROVED / A_DECLINED / A_CANCELLED) henüz verilmeden —
-başvurunun:
-  1. **Kredi Onayı (`is_approved`)** alıp almayacağını,
-  2. **SLA Gecikmesi (`sla_breach`, >14 gün)** yaşayıp yaşamayacağını
-önceden tahmin etmek.
-
-Doğrulama:
-- Kronolojik `TimeSeriesSplit` (5 kat) + son %20 gelecek zaman test seti
-- 5 model: Dummy (taban), Logistic Regression, Random Forest, Extra Trees, HistGradientBoosting
-- Metrikler: ROC-AUC, PR-AUC, F1, Brier Skoru + Test Permütasyon Önemi
+Başvurunun karar öncesi ilk k olayından (varsayılan k=5) yola çıkarak:
+- Kredi onayı (is_approved)
+- SLA aşımı (sla_breach, >14 gün)
+tahminlerini kronolojik TimeSeriesSplit ve son %20 gelecek test setiyle değerlendirir.
 """
 from __future__ import annotations
 

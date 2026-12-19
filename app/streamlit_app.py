@@ -1,4 +1,4 @@
-"""ProcessPulse — Banka Kredi Süreç Madenciliği (Kenar Çubuksuz Bento-Grid SaaS Arayüzü).
+"""Banka kredi başvuruları süreç madenciliği arayüzü.
 
 Çalıştırma:
     streamlit run app/streamlit_app.py
@@ -21,8 +21,7 @@ from src import modeling as M  # noqa: E402
 from src import process_mining as PM  # noqa: E402
 
 st.set_page_config(
-    page_title="ProcessPulse | Kredi Süreç Zekâsı",
-    page_icon="⚡",
+    page_title="Kredi Süreç Madenciliği (BPI 2012)",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -235,8 +234,8 @@ if loaded is None:
 st.markdown(
     f"""<div class="topbar">
         <div>
-            <span class="brand">⚡ Process<span>Pulse</span></span>
-            <span class="pill-meta">BPI Challenge 2012 · {summary['n_cases']:,} Başvuru</span>
+            <span class="brand">Kredi Süreç <span>Madenciliği</span></span>
+            <span class="pill-meta">BPI 2012 · {summary['n_cases']:,} Başvuru</span>
             <span class="pill-meta" style="background:rgba(245,158,11,0.14);color:#fbbf24;border-color:rgba(245,158,11,0.35);">
                 ROC-AUC {summary['ml_approval']['best_test_roc_auc']:.3f}
             </span>
@@ -249,11 +248,11 @@ st.markdown(
 nav_col, filt_col = st.columns([4.2, 1])
 view = nav_col.segmented_control(
     "Navigasyon",
-    ["🧭 Kokpit & ROI", "🕸️ Süreç Ağı", "🔍 Başvuru Röntgeni", "🤖 ML & Kümeleme", "📂 Kendi CSV'n"],
-    default="🧭 Kokpit & ROI",
+    ["Özet & ROI", "Süreç Ağı", "Başvuru İnceleme", "ML & Kümeleme", "CSV Yükle"],
+    default="Özet & ROI",
     label_visibility="collapsed",
 )
-with filt_col.popover("🎛️ Filtreler & CSV"):
+with filt_col.popover("Filtreler"):
     outcomes = st.multiselect("Nihai Karar", sorted(cases["outcome"].unique()),
                               default=sorted(cases["outcome"].unique()))
     amt_max = float(np.nanpercentile(cases["amount_req"].dropna(), 99))
@@ -262,13 +261,10 @@ with filt_col.popover("🎛️ Filtreler & CSV"):
     f = cases[cases["outcome"].isin(outcomes) & cases["amount_req"].fillna(0).between(*amt_range)]
     if only_rework:
         f = f[f["has_rework"]]
-    st.download_button("📥 Filtreli Vakaları İndir", f.drop(columns=["variant_raw"], errors="ignore").to_csv(index=False).encode("utf-8"),
+    st.download_button("Filtreli Vakaları İndir (CSV)", f.drop(columns=["variant_raw"], errors="ignore").to_csv(index=False).encode("utf-8"),
                        file_name="kredi_surec_vakalar.csv", mime="text/csv", use_container_width=True)
 
-# --------------------------------------------------------------------------
-# 1) KOKPİT & ROI SİMÜLATÖRÜ (Bento Grid)
-# --------------------------------------------------------------------------
-if view == "🧭 Kokpit & ROI":
+if view == "Özet & ROI":
     k = st.columns(4)
     k[0].markdown(f'<div class="bento bento-amber"><div class="bento-title">Aktif Başvuru</div>'
                   f'<div class="bento-num">{len(f):,}</div><div class="bento-foot">{len(variants):,} benzersiz yol</div></div>',
@@ -308,8 +304,8 @@ if view == "🧭 Kokpit & ROI":
 
     # Sağ: İş Etkisi / ROI What-If Simülatörü
     with right:
-        st.markdown("#### 💰 İş Etkisi & E-İmza ROI Simülatörü")
-        st.caption("En büyük 3 darboğaz (Teklif Takibi & İmzalı Evrak) dijitalleşirse banka ne kazanır?")
+        st.markdown("#### Darboğaz İyileştirme ve Maliyet Simülatörü")
+        st.caption("En büyük 3 darboğaz (Teklif Takibi & İmzalı Evrak) dijitalleşirse beklenen etki:")
         rc1, rc2 = st.columns(2)
         improv = rc1.slider("Darboğaz iyileştirme (%)", 10, 70, 40, 5)
         cost_hr = rc2.slider("Operasyon maliyeti (€/saat)", 15, 120, 45, 5)
@@ -335,24 +331,20 @@ if view == "🧭 Kokpit & ROI":
                               yaxis=dict(range=[0, 35]))
         st.plotly_chart(cmp_fig, width="stretch")
 
-    # Alt satır: Uygunluk (Conformance) özeti
-    st.markdown("#### ✅ Kurumsal Uygunluk Denetimi (Conformance)")
+    st.markdown("#### Kurumsal Uygunluk Denetimi (Conformance)")
     st.dataframe(conformance, width="stretch", hide_index=True)
 
-# --------------------------------------------------------------------------
-# 2) SÜREÇ AĞI (Katmanlı Düğüm-Ok Grafiği + Sankey + Darboğaz)
-# --------------------------------------------------------------------------
-elif view == "🕸️ Süreç Ağı":
+elif view == "Süreç Ağı":
     c1, c2 = st.columns([3.3, 1])
-    mode = c2.radio("Harita Tipi", ["🕸️ Düğüm–Ok Ağı", "🌊 Sankey Akışı"])
+    mode = c2.radio("Harita Tipi", ["Düğüm–Ok Ağı", "Sankey Akışı"])
     max_e = c2.slider("Geçiş sayısı", 10, 40, 22)
     c2.markdown("""
     **Renk Kodu (Medyan Bekleme):**
-    - 🟢 `< 4 saat` (Hızlı)
-    - 🟡 `4–24 saat` (Orta)
-    - 🔴 `≥ 24 saat` (Darboğaz)
+    - Yeşil: `< 4 saat`
+    - Sarı: `4–24 saat`
+    - Kırmızı: `≥ 24 saat`
     """)
-    if mode == "🕸️ Düğüm–Ok Ağı":
+    if mode == "Düğüm–Ok Ağı":
         c1.plotly_chart(make_process_graph(dfg, max_edges=max_e), width="stretch")
     else:
         c1.plotly_chart(make_sankey(dfg, max_edges=max_e), width="stretch")
@@ -372,12 +364,9 @@ elif view == "🕸️ Süreç Ağı":
     rfig.update_layout(**PLOT_BASE, height=380)
     b2.plotly_chart(rfig, width="stretch")
 
-# --------------------------------------------------------------------------
-# 3) BAŞVURU RÖNTGENİ (Celonis Case Explorer)
-# --------------------------------------------------------------------------
-elif view == "🔍 Başvuru Röntgeni":
-    st.markdown("#### 🔍 Tekil Başvuru Röntgeni (Case Timeline Replay)")
-    st.caption("13.087 başvurudan herhangi birini seçip adım adım gerçek zaman akışını ve bekleme noktalarını inceleyin.")
+elif view == "Başvuru İnceleme":
+    st.markdown("#### Tekil Başvuru Zaman Çizelgesi")
+    st.caption("13.087 başvurudan herhangi birini seçip adım adım işlem sırasını ve bekleme sürelerini inceleyin.")
 
     p1, p2, p3, p4 = st.columns([1, 1, 1, 1.5])
     longest_id = cases.loc[cases["duration_days"].idxmax(), "case_id"]
@@ -386,11 +375,11 @@ elif view == "🔍 Başvuru Röntgeni":
 
     if "selected_case" not in st.session_state:
         st.session_state["selected_case"] = int(rework_id)
-    if p1.button("⏱️ En Uzun Başvuru", use_container_width=True):
+    if p1.button("En Uzun Başvuru", use_container_width=True):
         st.session_state["selected_case"] = int(longest_id)
-    if p2.button("🔁 En Çok Döngülü", use_container_width=True):
+    if p2.button("En Çok Döngülü", use_container_width=True):
         st.session_state["selected_case"] = int(rework_id)
-    if p3.button("⚡ En Hızlı Onay", use_container_width=True):
+    if p3.button("En Hızlı Onay", use_container_width=True):
         st.session_state["selected_case"] = int(fast_app)
 
     case_ids = cases["case_id"].head(500).tolist()
@@ -442,11 +431,8 @@ elif view == "🔍 Başvuru Röntgeni":
         wfig.update_layout(**PLOT_BASE, height=440)
         st.plotly_chart(wfig, width="stretch")
 
-# --------------------------------------------------------------------------
-# 4) ML & KÜMELEME
-# --------------------------------------------------------------------------
-elif view == "🤖 ML & Kümeleme":
-    st.markdown("#### 🎯 Canlı Kredi Onay Simülatörü (Karar Öncesi İlk 5 Olay)")
+elif view == "ML & Kümeleme":
+    st.markdown("#### Kredi Onay Tahmin Simülatörü (Karar Öncesi İlk 5 Olay)")
     bundle = load_predictor()
     if bundle:
         med = bundle["medians"]
@@ -497,12 +483,9 @@ elif view == "🤖 ML & Kümeleme":
     pfig.update_layout(**PLOT_BASE, height=340)
     c2.plotly_chart(pfig, width="stretch")
 
-# --------------------------------------------------------------------------
-# 5) KENDİ CSV OLAY KAYDINI YÜKLE
-# --------------------------------------------------------------------------
 else:
-    st.markdown("#### 📂 Kendi CSV Olay Kaydını Analiz Et")
-    st.caption("Herhangi bir kurumsal sürece ait `case_id`, `activity`, `timestamp` kolonlarını içeren CSV yükleyin.")
+    st.markdown("#### Kendi CSV Olay Kaydını Analiz Et")
+    st.caption("Herhangi bir iş sürecine ait `case_id`, `activity`, `timestamp` kolonlarını içeren CSV yükleyin.")
     up = st.file_uploader("CSV Dosyası Seç", type=["csv"])
     if up is not None:
         udf = pd.read_csv(up)
@@ -511,7 +494,7 @@ else:
         c_col = m1.selectbox("Case ID", cols, index=0)
         a_col = m2.selectbox("Activity", cols, index=min(1, len(cols) - 1))
         t_col = m3.selectbox("Timestamp", cols, index=min(2, len(cols) - 1))
-        if st.button("⚡ Süreci Keşfet", type="primary"):
+        if st.button("Süreci Analiz Et", type="primary"):
             ev_u = udf[[c_col, a_col, t_col]].rename(
                 columns={c_col: "case_id", a_col: "activity", t_col: "timestamp"}
             ).dropna()

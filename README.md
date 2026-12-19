@@ -1,139 +1,123 @@
-# ⚙️ Banka Kredi Başvuruları — Süreç Madenciliği (Process Mining)
+# Banka Kredi Başvuruları Süreç Madenciliği (BPI Challenge 2012)
 
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-App-FF4B4B?logo=streamlit&logoColor=white)
-![BPI 2012](https://img.shields.io/badge/Dataset-BPI_Challenge_2012-0f766e)
+[![CI](https://github.com/Emiryorukks1/surec-madenciligi-kredi/actions/workflows/ci.yml/badge.svg)](https://github.com/Emiryorukks1/surec-madenciligi-kredi/actions/workflows/ci.yml)
 
-> **Proje Hakkında:** Bu proje, **Veri Madenciliği** dersi kapsamında kurumsal iş süreçlerini uçtan uca analiz etmek amacıyla geliştirilmiştir. Hollanda'daki gerçek bir finans kuruluşunun **BPI Challenge 2012** kredi başvuru olay kaydı (**13.087 başvuru, 164.506 olay**) üzerinde; **Directly-Follows Graph (DFG)** süreç keşfi, **Varyant Pareto** analizi, **Darboğaz & Rework (Döngü)** tespiti, **Uygunluk (Conformance) & SLA** kontrolü, **Vaka Kümeleme (K-Means vs. GMM)** ve **Tahminsel Süreç İzleme (Predictive Process Monitoring — Random Forest / HistGradientBoosting / Extra Trees / Logistic Regression)** uygulanmıştır. Proje, kullanıcının kendi CSV olay kaydını da yükleyip analiz edebildiği **Celonis-tarzı 7 sekmeli Streamlit uygulaması**, **Docker** ve **pytest + GitHub Actions CI** ile paketlenmiştir.
+Hollanda'daki bir finans kuruluşunun gerçek kredi başvuru olay kayıtları (**BPI Challenge 2012** — 13.087 başvuru, 164.506 tamamlanan olay) üzerinde süreç madenciliği ve erken aşama tahmin analizi.
 
----
+Bu çalışmada amaç yalnızca süreç haritası çizmek değil; başvuruların nerede tıkandığını nicel olarak ölçmek, iş kurallarına aykırı vakaları tespit etmek ve karar henüz verilmeden (ilk 5 olaydan) kredi onayını ve gecikme riskini tahmin edebilmektir.
 
-## 🎯 Yöntemler ve Doğrulama Çerçevesi
+## Kullanılan Yöntemler
 
-| Aşama | Yöntem / Algoritma | Doğrulama / Çıktı |
-| :--- | :--- | :--- |
-| **XES Ayrıştırma** | Akış tabanlı `xml.etree.ElementTree.iterparse` (`gzip`) | 164.506 `COMPLETE` olayı, 23 aktivite, 3 alt süreç (`A_`, `O_`, `W_`) |
-| **Süreç Keşfi (DFG)** | Directly-Follows Graph (frekans + medyan/P90/toplam bekleme) | 125 geçiş, interaktif Sankey akış diyagramı |
-| **Varyant & Darboğaz** | Pareto analizi + Etki skoru ($\text{frekans} \times \text{bekleme}$) | 4.336 benzersiz yol; toplam kayıp gün bazlı darboğaz sıralaması |
-| **Döngü (Rework)** | Tekrar sıklığı + **Mann–Whitney U** hipotez testi | Döngülü vs. döngüsüz başvuruların süre farkı ($p < 10^{-300}$) |
-| **Uygunluk & SLA** | 5 kurumsal iş kuralı denetimi (Conformance Checking) | Sıra ihlali, aşırı teklif revizyonu ve >14 gün SLA aşımı |
-| **Vaka Kümeleme** | PCA + **K-Means vs. GMM** ($k=3..6$) | Silhouette (`0.511`), Davies–Bouldin, Calinski–Harabasz + 6 iş profili |
-| **Tahminsel ML** | **İlk 5 olaydan** kredi onayı & SLA tahmini (sıfır karar sızıntısı) | 5 katlı kronolojik `TimeSeriesSplit` + son %20 gelecek test + Permütasyon Önemi |
-| **Ürün & MLOps** | **Streamlit (7 sekme) + CSV Yükleyici + Docker + CI** | Canlı onay simülatörü, özel CSV analizi ve otomatik `pytest` testleri |
+- **XES Ayrıştırma (`src/data_loader.py`):** Ham `BPI_Challenge_2012.xes.gz` XML dosyası harici bir kütüphaneye bağlı kalmadan `xml.etree.ElementTree.iterparse` ile akış halinde okunup `COMPLETE` olayları CSV'ye dönüştürülür.
+- **Süreç Keşfi ve Performans (`src/process_mining.py`):** Directly-Follows Graph (DFG) geçiş frekansları, medyan / P90 / toplam bekleme süreleri, varyant Pareto dağılımı, yeniden işleme (rework) analizi (Mann–Whitney U testi) ve 5 iş kuralı üzerinden uygunluk (conformance) kontrolü.
+- **Vaka Kümeleme (`src/clustering.py`):** Aktivite frekans dağılımı, süre, rework ve kredi tutarı özelliklerinden PCA + K-Means ve GMM karşılaştırması.
+- **Erken Tahmin (`src/modeling.py`):** Nihai karar aktiviteleri (`A_APPROVED`, `A_DECLINED`, `A_CANCELLED` vb.) özniteliklerden tamamen dışlanarak yalnızca ilk 5 olaydan kredi onayı ve >14 gün SLA aşımı tahmini. Doğrulama kronolojik `TimeSeriesSplit` (5 kat) ve son %20 gelecek zaman test seti ile yapılır.
+- **Arayüz (`app/streamlit_app.py`):** Süreç ağı, tekil başvuru zaman çizelgesi, darboğaz iyileştirme hesabı, onay tahmin simülatörü ve özel CSV olay kaydı yükleme ekranı.
 
----
+## Öne Çıkan Bulgular
 
-## 📊 Temel Bulgular ve İş Yorumu
-
-### 1. Süreç Özeti ve Varyant Karmaşıklığı
-- **Dönem:** `2011-09-30` – `2012-03-14` (**13.087** kredi başvurusu, **164.506** tamamlanan olay)
-- **Nihai Kararlar:** Reddedildi **7.635** (%58.3) · İptal Edildi **2.807** (%21.4) · **Onaylandı 2.246 (%17.2)** · Tamamlanmadı **399** (%3.0)
-- **Süre Dağılımı:** Medyan **0.81 gün**, Ortalama **8.61 gün**, P90 **30.46 gün** (**%25.5 SLA aşımı**, >14 gün)
-- **Spaghetti Süreç:** Toplam **4.336 farklı süreç yolu (varyant)** vardır; en sık tek yol (hızlı otomatik ret) başvuruların **%26.2'sini** kapsarken, kalan başvurular yüksek çeşitlilik göstermektedir.
+### 1. Süreç Akışı ve Varyant Dağılımı
+- **Dönem:** 2011-09-30 – 2012-03-14 (13.087 başvuru, 164.506 olay, 23 aktivite)
+- **Karar dağılımı:** 7.635 Reddedildi (%58.3), 2.807 İptal Edildi (%21.4), 2.246 Onaylandı (%17.2), 399 Tamamlanmadı (%3.0)
+- **Süre:** Medyan 0.81 gün, ortalama 8.61 gün, P90 30.46 gün. Başvuruların %25.5'i 14 günlük SLA sınırını aşıyor.
+- Toplam **4.336 farklı süreç yolu** mevcut. En sık tek yol (hızlı otomatik ret) tüm vakaların %26.2'sini oluşturuyor; kalan vakalar yüksek çeşitlilik gösteriyor.
 
 ![DFG En Sık Süreç Geçişleri](reports/figures/01_surec_akisi_dfg.png)
 ![Varyant Pareto Analizi](reports/figures/02_varyant_pareto.png)
 
-### 2. En Büyük Darboğazlar ve Döngü (Rework) Maliyeti
-- **1 numaralı darboğaz:** `Başvuru Tamamlama → Teklif Takip Araması` — toplam **11.034 gün** kayıp bekleme (P90 = `189.5 saat`)
-- **2 numaralı darboğaz:** `Teklif Takip Araması → İmzalı Teklif Döndü` — toplam **9.684 gün** kayıp bekleme (medyan `71.2 saat`)
-- **3 numaralı darboğaz:** `Teklif Takip Araması → Başvuru Doğrulama` — toplam **5.287 gün** kayıp bekleme (medyan `51.8 saat`)
-- **Rework Etkisi:** Başvuruların **%53.6'sında** en az bir aktivite tekrarlanmıştır. Döngüye giren başvuruların medyan süresi **13.59 gün** iken döngüsüz başvurular **0.0 gün** sürmektedir (Mann–Whitney U, $p \approx 0$).
+### 2. Darboğazlar ve Döngü (Rework) Etkisi
+Toplam kaybedilen süre (geçiş sayısı × bekleme) bazında en büyük üç darboğaz:
+1. `Başvuru Tamamlama → Teklif Takip Araması`: **11.034 gün** toplam bekleme (P90: 189.5 saat)
+2. `Teklif Takip Araması → İmzalı Teklif Döndü`: **9.684 gün** toplam bekleme (medyan: 71.2 saat)
+3. `Teklif Takip Araması → Başvuru Doğrulama`: **5.287 gün** toplam bekleme (medyan: 51.8 saat)
 
-> **İş Önerisi:** En büyük bekleme kaybı telefonla teklif takibi ve imzalı evrakın geri dönmesi adımlarındadır. **Dijital imza (e-imza)** ve otomatik SMS/mobil bildirim akışıyla bu iki geçişteki beklemenin azaltılması, SLA aşım oranını (%25.5) doğrudan aşağı çekecektir.
+Başvuruların **%53.6'sında** en az bir aktivite tekrarlanıyor. Döngüye giren başvuruların medyan süresi **13.59 gün** iken döngüsüz başvurular **0.0 gün** sürüyor (Mann–Whitney U, $p < 10^{-300}$). Beklemenin büyük bölümü telefonla takip ve imzalı evrakın geri dönmesi adımlarında biriktiği için dijital imza ve otomatik hatırlatma akışı SLA ihlallerini doğrudan azaltabilir.
 
 ![Darboğaz Analizi](reports/figures/03_darbogaz_bekleme.png)
 ![Rework Etkisi](reports/figures/04_rework_etkisi.png)
 
-### 3. Uygunluk Kontrolü (Conformance Checking) ve Vaka Kümeleme
+### 3. Uygunluk Kontrolü (Conformance) ve Vaka Kümeleme
 
-| İş Kuralı | İhlal Sayısı | İhlal Oranı (%) | Uyum (%) |
+| Kural | İhlal | İhlal (%) | Uyum (%) |
 | :--- | :---: | :---: | :---: |
-| **SLA Aşımı (>14 gün)** | 3.331 | 25.45 | 74.55 |
-| **Onaysız / Sıra Dışı Kredi Aktivasyonu** | 659 | 5.04 | 94.96 |
-| **Aşırı Teklif Revizyonu (>2 teklif)** | 411 | 3.14 | 96.86 |
-| **Gönderilmeden Teklif Kabulü** | 0 | 0.00 | 100.00 |
-| **Çelişkili Nihai Karar** | 0 | 0.00 | 100.00 |
+| SLA Aşımı (>14 gün) | 3.331 | 25.45 | 74.55 |
+| Onaysız / Sıra Dışı Aktivasyon | 659 | 5.04 | 94.96 |
+| Aşırı Teklif Revizyonu (>2) | 411 | 3.14 | 96.86 |
+| Gönderilmeden Teklif Kabulü | 0 | 0.00 | 100.00 |
+| Çelişkili Nihai Karar | 0 | 0.00 | 100.00 |
 
-**Vaka Kümeleme:** Aktivite dağılımı + süre + rework + tutar vektörleri üzerinde **K-Means (`k=6`)**, **Silhouette = 0.511** ile GMM modellerini geride bırakarak 6 belirgin başvuru profili ortaya çıkarmıştır.
+Kümeleme karşılaştırmasında **K-Means (`k=6`)**, **Silhouette = 0.511** skoruyla GMM modellerini geride bırakarak 6 farklı başvuru profili ayırdı.
 
 ![Vaka Kümeleme](reports/figures/05_vaka_kumeleme.png)
 ![Uygunluk ve SLA](reports/figures/08_uygunluk_ve_sla.png)
 
-### 4. Tahminsel Süreç İzleme (Veri Sızıntısız Erken Tahmin)
-**Problem:** Herhangi bir nihai karar aktivitesi (`A_APPROVED`, `A_DECLINED`, `A_CANCELLED` vb.) gerçekleşmeden önce, başvurunun yalnızca **ilk 5 olayına** bakarak kredi onayını ve >14 gün SLA aşımını tahmin etmek.
+### 4. İlk 5 Olaydan Kredi Onayı ve SLA Tahmini
 
-| Model (Kredi Onayı Tahmini) | CV ROC-AUC | CV PR-AUC | Test ROC-AUC | Test PR-AUC | Test F1 | Brier (↓) |
+Karar aktiviteleri dışlanarak yalnızca ilk 5 olaydan eğitilen modellerin kronolojik son %20 test setindeki sonuçları:
+
+| Model (Kredi Onayı) | CV ROC-AUC | CV PR-AUC | Test ROC-AUC | Test PR-AUC | Test F1 | Brier |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Random Forest** | **0.870** | **0.496** | **0.867** | 0.427 | 0.463 | **0.165** |
+| Random Forest | 0.870 | 0.496 | **0.867** | 0.427 | 0.463 | **0.165** |
 | HistGradientBoosting | 0.866 | 0.480 | 0.866 | **0.429** | **0.471** | 0.166 |
 | Extra Trees | 0.866 | 0.485 | 0.863 | 0.422 | 0.451 | 0.173 |
 | Logistic Regression | 0.871 | 0.491 | 0.860 | 0.402 | 0.469 | 0.170 |
 | Taban (Dummy) | 0.500 | 0.173 | 0.500 | 0.143 | 0.000 | 0.124 |
 
-*SLA Gecikme (>14 gün) Tahmini:* En iyi model **Logistic Regression** (**Test ROC-AUC = 0.835**, **PR-AUC = 0.494**).
+>14 gün SLA gecikme tahmininde en yüksek skoru **Logistic Regression** aldı (Test ROC-AUC: **0.835**, PR-AUC: **0.494**).
 
 ![Tahminsel ML Kredi Onayı](reports/figures/06_ml_onay_tahmini.png)
 
----
-
-## 📁 Proje Yapısı
+## Dizin Yapısı
 
 ```text
 surec-madenciligi-kredi/
-├── .github/workflows/ci.yml        # GitHub Actions otomatik pytest hattı
-├── .streamlit/config.toml          # Özel kurumsal tema
-├── app/
-│   └── streamlit_app.py            # 7 sekmeli Celonis-tarzı panel + özel CSV yükleyici
-├── data/
-│   ├── raw/                        # Ham BPI Challenge 2012 XES.GZ (gitignore)
-│   └── processed/                  # Olay kaydı, vakalar, DFG, varyant, darboğaz, ML çıktıları
-├── models/
-│   └── approval_predictor.joblib   # Eğitilmiş erken onay tahmin modeli
-├── reports/figures/                # 8 adet yüksek çözünürlüklü PNG grafik
+├── .github/workflows/ci.yml
+├── app/streamlit_app.py
+├── data/processed/
+├── models/approval_predictor.joblib
+├── reports/figures/
 ├── src/
-│   ├── config.py                   # Sabitler, yollar ve Türkçe aktivite sözlüğü
-│   ├── data_loader.py              # BPI 2012 indirici ve düşük bellekli XES ayrıştırıcı
-│   ├── process_mining.py           # DFG, varyant, darboğaz, rework, uygunluk, kaynak motoru
-│   ├── clustering.py               # PCA + K-Means vs. GMM vaka kümeleme ve profilleme
-│   ├── modeling.py                 # Veri sızıntısız prefix ML (Onay & SLA) + canlı tahmin
-│   ├── pipeline.py                 # Uçtan uca analiz hattı
-│   └── generate_figures.py         # 8 rapor grafiğini üreten betik
-├── tests/                          # pytest süreç madenciliği ve veri sızıntısı testleri
+│   ├── config.py
+│   ├── data_loader.py
+│   ├── process_mining.py
+│   ├── clustering.py
+│   ├── modeling.py
+│   ├── pipeline.py
+│   └── generate_figures.py
+├── tests/
 ├── Dockerfile
-├── requirements.txt
-└── README.md
+├── pyproject.toml
+└── requirements.txt
 ```
 
----
-
-## 🚀 Kurulum, Çalıştırma ve Testler
+## Kurulum ve Çalıştırma
 
 ```bash
-# 1. Bağımlılıkları kur
 pip install -r requirements.txt
 
-# 2. BPI Challenge 2012 verisini indir ve ayrıştır
+# Veriyi indir ve CSV'ye ayrıştır
 python -m src.data_loader
 
-# 3. Süreç madenciliği, kümeleme ve tahminsel ML hattını çalıştır
+# Analiz, kümeleme ve ML hattını çalıştır
 python -m src.pipeline
 
-# 4. 8 rapor grafiğini üret
+# Rapor grafiklerini üret
 python -m src.generate_figures
 
-# 5. Birim ve veri sızıntısı testlerini çalıştır
+# Testleri çalıştır
 pytest -v
 
-# 6. Celonis-tarzı Streamlit panelini başlat
+# Arayüzü başlat
 streamlit run app/streamlit_app.py
+```
 
-# Alternatif: Docker ile çalıştır
+Docker ile çalıştırmak için:
+
+```bash
 docker build -t surec-madenciligi-kredi .
 docker run -p 8501:8501 surec-madenciligi-kredi
 ```
 
----
+## Veri Kaynağı
 
-## 📚 Veri Kaynağı
-- **BPI Challenge 2012:** van Dongen, B.F. (2012), *BPI Challenge 2012*, 4TU.ResearchData (`DOI: 10.4121/uuid:3926db30-f712-4394-aebc-75976070e91f`).
+van Dongen, B.F. (2012), *BPI Challenge 2012*, 4TU.ResearchData (`DOI: 10.4121/uuid:3926db30-f712-4394-aebc-75976070e91f`).
